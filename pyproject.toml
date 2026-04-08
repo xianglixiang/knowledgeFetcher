@@ -27,3 +27,6 @@ kf = "kf.cli:cli"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["kf*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
