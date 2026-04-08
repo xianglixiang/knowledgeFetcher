@@ -53,3 +53,8 @@ def test_is_content_url_rejects_static_assets():
     assert _is_content_url("https://example.com/image.jpg") is False
     assert _is_content_url("https://example.com/bundle.js") is False
     assert _is_content_url("https://example.com/font.woff2") is False
+
+
+def test_is_content_url_accepts_versioned_path():
+    # URL with version number in intermediate segment should not be filtered
+    assert _is_content_url("https://example.com/v2.0/docs/articles") is True

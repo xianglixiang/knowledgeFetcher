@@ -20,7 +20,8 @@ def _is_content_url(url: str) -> bool:
     if parsed.scheme not in ("http", "https"):
         return False
     path = parsed.path.lower()
-    ext = "." + path.rsplit(".", 1)[-1] if "." in path.split("/")[-1] else ""
+    last_segment = path.split("/")[-1]
+    ext = "." + last_segment.rsplit(".", 1)[-1] if "." in last_segment else ""
     if ext in _STATIC_EXTENSIONS:
         return False
     if parsed.netloc in _SOCIAL_DOMAINS:
