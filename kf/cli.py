@@ -1,10 +1,10 @@
 import os
 import sys
 import time
-import tomllib
 import click
 from pathlib import Path
 
+from kf.config import load_config
 from kf.db import (
     init_db, add_url, add_keyword, get_pending, mark_status,
     increment_retry, get_keywords_due, update_keyword_searched,
@@ -14,18 +14,6 @@ from kf.fetcher import fetch
 from kf.extractor import extract
 from kf.storage import save
 from kf.discovery import extract_links, search_keyword
-
-
-def _load_config() -> dict:
-    config_path = Path("config.toml")
-    if config_path.exists():
-        with open(config_path, "rb") as f:
-            return tomllib.load(f)
-    return {
-        "fetch": {"interval_minutes": 30, "max_depth": 1, "request_delay_seconds": 2, "timeout_seconds": 10},
-        "discovery": {"search_interval_hours": 6, "max_results_per_keyword": 10},
-        "storage": {"output_dir": "data/knowledge", "db_path": "data/kf.db"},
-    }
 
 
 def _ensure_db(cfg: dict) -> str:
@@ -44,7 +32,7 @@ def cli():
 @click.argument("url")
 def add(url):
     """Add a URL to the fetch queue."""
-    cfg = _load_config()
+    cfg = load_config()
     db_path = _ensure_db(cfg)
     add_url(db_path, url, source="manual", depth=0)
     click.echo(f"Added: {url}")
@@ -54,7 +42,7 @@ def add(url):
 @click.argument("keyword")
 def add_keyword_cmd(keyword):
     """Add a keyword for automatic content discovery."""
-    cfg = _load_config()
+    cfg = load_config()
     db_path = _ensure_db(cfg)
     add_keyword(db_path, keyword)
     click.echo(f"Keyword added: {keyword}")
@@ -63,7 +51,7 @@ def add_keyword_cmd(keyword):
 @cli.command()
 def status():
     """Show queue statistics."""
-    cfg = _load_config()
+    cfg = load_config()
     db_path = _ensure_db(cfg)
     stats = get_stats(db_path)
     for s in ("pending", "fetching", "done", "failed"):
@@ -73,12 +61,12 @@ def status():
 @cli.command(name="list")
 def list_cmd():
     """List saved knowledge files."""
-    cfg = _load_config()
+    cfg = load_config()
     output_dir = cfg["storage"]["output_dir"]
     if not os.path.isdir(output_dir):
         click.echo("No knowledge files saved yet.")
         return
-    files = sorted(os.listdir(output_dir), reverse=True)
+    files = sorted([f for f in os.listdir(output_dir) if f.endswith(".md")], reverse=True)
     for f in files:
         click.echo(f)
 
@@ -86,7 +74,7 @@ def list_cmd():
 @cli.command()
 def run():
     """Process all pending URLs in the queue."""
-    cfg = _load_config()
+    cfg = load_config()
     db_path = _ensure_db(cfg)
     timeout = cfg["fetch"]["timeout_seconds"]
     delay = cfg["fetch"]["request_delay_seconds"]
@@ -127,7 +115,7 @@ def run():
 @cli.command()
 def discover():
     """Run keyword search to discover new content."""
-    cfg = _load_config()
+    cfg = load_config()
     db_path = _ensure_db(cfg)
     interval = cfg["discovery"]["search_interval_hours"]
     max_results = cfg["discovery"]["max_results_per_keyword"]
@@ -162,13 +150,21 @@ def daemon_start():
     if os.path.exists(PID_FILE):
         click.echo("Daemon already running (PID file exists).")
         return
-    proc = subprocess.Popen(
+    subprocess.Popen(
         [sys.executable, "-m", "kf.scheduler"],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         start_new_session=True,
     )
-    click.echo(f"Daemon started (PID {proc.pid})")
+    # Wait for the daemon to write its PID file (confirms successful startup)
+    deadline = time.monotonic() + 3.0
+    while not os.path.exists(PID_FILE) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    if not os.path.exists(PID_FILE):
+        click.echo("Daemon failed to start (no PID file written).", err=True)
+        sys.exit(1)
+    pid = int(Path(PID_FILE).read_text().strip())
+    click.echo(f"Daemon started (PID {pid})")
 
 
 @daemon.command(name="stop")
@@ -179,7 +175,7 @@ def daemon_stop():
     if not os.path.exists(PID_FILE):
         click.echo("Daemon not running.")
         return
-    pid = int(open(PID_FILE).read().strip())
+    pid = int(Path(PID_FILE).read_text().strip())
     try:
         os.kill(pid, signal.SIGTERM)
         os.remove(PID_FILE)

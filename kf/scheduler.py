@@ -1,23 +1,14 @@
 """Background scheduler daemon. Run as: python -m kf.scheduler"""
+import logging
 import os
-import sys
-import tomllib
-from pathlib import Path
 from apscheduler.schedulers.blocking import BlockingScheduler
+
+from kf.config import load_config
 
 PID_FILE = "data/kf.pid"
 
-
-def _load_config() -> dict:
-    config_path = Path("config.toml")
-    if config_path.exists():
-        with open(config_path, "rb") as f:
-            return tomllib.load(f)
-    return {
-        "fetch": {"interval_minutes": 30, "max_depth": 1, "request_delay_seconds": 2, "timeout_seconds": 10},
-        "discovery": {"search_interval_hours": 6, "max_results_per_keyword": 10},
-        "storage": {"output_dir": "data/knowledge", "db_path": "data/kf.db"},
-    }
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logger = logging.getLogger(__name__)
 
 
 def run_fetch_job():
@@ -29,7 +20,7 @@ def run_fetch_job():
     from kf.discovery import extract_links
     import time
 
-    cfg = _load_config()
+    cfg = load_config()
     db_path = cfg["storage"]["db_path"]
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     init_db(db_path)
@@ -49,6 +40,7 @@ def run_fetch_job():
                 add_url(db_path, link, source=final_url, depth=item["depth"] + 1)
             mark_status(db_path, item["id"], "done")
         except Exception:
+            logger.exception("Fetch failed for URL %r", item["url"])
             increment_retry(db_path, item["id"])
             retry = item["retry_count"] + 1
             mark_status(db_path, item["id"], "failed" if retry >= 3 else "pending")
@@ -60,7 +52,7 @@ def run_discovery_job():
     from kf.db import init_db, get_keywords_due, update_keyword_searched, add_url
     from kf.discovery import search_keyword
 
-    cfg = _load_config()
+    cfg = load_config()
     db_path = cfg["storage"]["db_path"]
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     init_db(db_path)
@@ -73,11 +65,11 @@ def run_discovery_job():
                 add_url(db_path, url, source=f"keyword:{kw['keyword']}", depth=0)
             update_keyword_searched(db_path, kw["id"])
         except Exception:
-            pass
+            logger.exception("Discovery failed for keyword %r", kw["keyword"])
 
 
 def main():
-    cfg = _load_config()
+    cfg = load_config()
     fetch_interval = cfg["fetch"]["interval_minutes"]
     discovery_interval = cfg["discovery"]["search_interval_hours"]
 
