@@ -38,7 +38,13 @@ def test_is_github_repo_url():
     assert _is_github_repo_url("https://github.com/user/repo") is True
     assert _is_github_repo_url("https://github.com/user/repo/tree/main") is True
     assert _is_github_repo_url("https://github.com/user/repo/issues/1") is False
+    assert _is_github_repo_url("https://github.com/user/repo/pulls") is False
     assert _is_github_repo_url("https://example.com") is False
+
+
+def test_extract_raises_on_empty_html():
+    with pytest.raises(ValueError):
+        extract("", "https://example.com")
 
 
 def test_is_wikipedia_url():

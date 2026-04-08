@@ -12,7 +12,7 @@ def _is_github_repo_url(url: str) -> bool:
     if len(parts) < 2:
         return False
     # Only repo root or tree/blob/raw paths, not issues/pulls/actions
-    excluded = {"issues", "pull", "actions", "discussions", "releases", "commit", "compare"}
+    excluded = {"issues", "pull", "pulls", "actions", "discussions", "releases", "commit", "compare"}
     if len(parts) == 2:
         return True
     return parts[2] not in excluded
@@ -30,11 +30,17 @@ def _clean_markdown(text: str) -> str:
 
 
 def extract(html: str, url: str) -> tuple[str, str]:
-    """Extract main content from HTML. Returns (title, markdown)."""
+    """Extract main content from HTML. Returns (title, markdown).
+    Raises ValueError if html is empty or readability finds no content.
+    """
+    if not html or not html.strip():
+        raise ValueError(f"Empty HTML for URL: {url}")
     doc = Document(html)
     title = doc.title() or ""
     # readability gives us cleaned HTML of the main content
     content_html = doc.summary(html_partial=True)
+    if not content_html or not content_html.strip():
+        raise ValueError(f"readability produced no content for URL: {url}")
     markdown = md(content_html, heading_style="ATX", bullets="-", code_language="")
     markdown = _clean_markdown(markdown)
     return title, markdown
