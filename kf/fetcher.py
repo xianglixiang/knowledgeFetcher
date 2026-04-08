@@ -29,11 +29,13 @@ def fetch_playwright(url: str, timeout: int = 10) -> tuple[str, str]:
     """Fetch URL using Playwright headless Chromium. Returns (html, final_url)."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        page.goto(url, timeout=timeout * 1000, wait_until="networkidle")
-        html = page.content()
-        final_url = page.url
-        browser.close()
+        try:
+            page = browser.new_page()
+            page.goto(url, timeout=timeout * 1000, wait_until="networkidle")
+            html = page.content()
+            final_url = page.url
+        finally:
+            browser.close()
     return html, final_url
 
 

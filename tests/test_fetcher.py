@@ -1,5 +1,5 @@
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from kf.fetcher import fetch_static, fetch, _needs_playwright
 
 
@@ -38,3 +38,11 @@ def test_fetch_falls_back_to_playwright_on_spa(requests_mock):
         html, final_url, method = fetch("https://spa.example.com", timeout=10)
     assert method == "playwright"
     assert "Full content" in html
+
+
+def test_fetch_returns_static_for_rich_page(requests_mock):
+    rich = "<html><body>" + "<p>content</p>" * 60 + "</body></html>"
+    requests_mock.get("https://example.com/rich", text=rich)
+    html, final_url, method = fetch("https://example.com/rich", timeout=10)
+    assert method == "static"
+    assert final_url == "https://example.com/rich"

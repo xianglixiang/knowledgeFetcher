@@ -19,7 +19,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.4", "pytest-mock>=3.12"]
+dev = ["pytest>=7.4", "pytest-mock>=3.12", "requests-mock>=1.11"]
 
 [project.scripts]
 kf = "kf.cli:cli"
