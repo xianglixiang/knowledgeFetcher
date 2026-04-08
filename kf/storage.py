@@ -1,5 +1,6 @@
 import os
 import re
+import uuid
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
@@ -9,8 +10,9 @@ def _make_filename(dt: datetime, url: str) -> str:
     parsed = urlparse(url)
     slug_source = (parsed.netloc + parsed.path).lower()
     slug = re.sub(r"[^a-z0-9]+", "-", slug_source).strip("-")
-    slug = slug[:60]  # cap length
-    return f"{timestamp}_{slug}.md"
+    slug = slug[:50]  # cap length, leaving room for uniquifier
+    unique = uuid.uuid4().hex[:6]
+    return f"{timestamp}_{slug}_{unique}.md"
 
 
 def save(
@@ -39,6 +41,6 @@ def save(
     lines += ["", "---", "", markdown]
 
     with open(filepath, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
+        f.write("\n".join(lines) + "\n")
 
     return filepath

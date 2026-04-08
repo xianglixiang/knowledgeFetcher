@@ -1,4 +1,3 @@
-import pytest
 import os
 from datetime import datetime
 from kf.storage import save, _make_filename
@@ -46,6 +45,13 @@ def test_save_file_has_metadata_header(tmp_path):
     assert "Fetched:" in content
     assert "---" in content
     assert "# Test Article" in content
+
+
+def test_make_filename_unique_per_call():
+    dt = datetime(2026, 4, 8, 14, 30, 0)
+    name1 = _make_filename(dt, "https://example.com/article")
+    name2 = _make_filename(dt, "https://example.com/article")
+    assert name1 != name2
 
 
 def test_save_with_origin_includes_origin(tmp_path):
